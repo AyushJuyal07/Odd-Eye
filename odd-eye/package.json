@@ -1,0 +1,9 @@
+{
+  "name": "odd-eye",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A party game where one of you is seeing a different room.",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=18" }
+}
