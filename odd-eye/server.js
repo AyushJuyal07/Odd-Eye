@@ -81,6 +81,13 @@ export function createServer({ speed = 1 } = {}) {
         return;
       }
       if (m.t === 'leave' && ws.table) { const { table, pid } = ws; ws.table = ws.pid = null; sockets.delete(pid); table.removePlayer(pid); return sweep(table); }
+      // walking about and quick reactions: passed straight on to the others, never part of the rules
+      if ((m.t === 'move' || m.t === 'emote') && ws.table) {
+        const msg = m.t === 'move' ? { t: 'move', id: ws.pid, x: Math.round(m.x), y: Math.round(m.y) } : { t: 'emote', id: ws.pid, n: m.n | 0 };
+        if (m.t === 'move' && !(msg.x >= 0 && msg.x <= 1200 && msg.y >= 0 && msg.y <= 800)) return;
+        for (const id of ws.table.players.keys()) if (id !== ws.pid) send(id, msg);
+        return;
+      }
       ws.table?.handle(ws.pid, m);
       if (m.t === 'kick' && ws.table && !ws.table.players.has(m.id)) { const k = sockets.get(m.id); if (k?.table === ws.table) { k.table = k.pid = null; sockets.delete(m.id); } }
     });

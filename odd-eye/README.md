@@ -41,7 +41,7 @@ Talk on a call or in the same room. Typing also works.
 | `game.js` | All rules, scoring, timers and bots |
 | `server.js` | Web server, tables, connections, reconnecting |
 | `public/js/rooms.js` | The rooms: details, spoken lines and artwork |
-| `public/js/masks.js` | Player masks and the big eye |
+| `public/js/masks.js` | The eight characters and the big eye |
 | `public/js/intro.js` | Opening film |
 | `public/js/audio.js` | Music and effects, generated in code |
 | `public/js/main.js` | All screens |
@@ -52,4 +52,4 @@ The server sends each player only their own view, so the answer cannot be found 
 
 Tables live in memory, so restarting the server ends all games.
 
-Fonts: Londrina Solid and Jost, both under the SIL Open Font License.
+Fonts: Titan One and Baloo 2, both under the SIL Open Font License.

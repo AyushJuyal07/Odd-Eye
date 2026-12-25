@@ -1,83 +1,72 @@
-// The opening film. Five short shots, skippable at any time.
-import { bigEye, maskSvg, LOOKS, lookAt } from './masks.js';
-import { ROOMS, roomSvg, C } from './rooms.js';
-import { fx, unlock, music } from './audio.js';
+// The opening: a crowd asleep in the dark, the lights, one room, and one friend who sees it differently.
+import { bigEye, maskSvg, lookAt, colorOf, NAMES } from './masks.js';
+import { ROOMS, roomSvg } from './rooms.js';
+import { fx, unlock, music, babble } from './audio.js';
 
-const EASE = 'cubic-bezier(.7,0,.2,1)';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const OUT = 'cubic-bezier(.23,1,.32,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)';
+export const ODD = 'frog'; // in the crowd, this one always looks the other way
+const ORDER = ['goat', 'cat', 'crow', 'fox', 'frog', 'owl', 'rabbit', 'moth'];
+
+export const logo = () => `<h1 class="logo" aria-label="Odd Eye"><span class="logo-eye">${bigEye({ round: true })}</span><span>d</span><span>d</span><em></em><span>E</span><span>y</span><span>e</span></h1>`;
+
+export function crowdEl(onpick) {
+  const el = document.createElement('div'); el.className = 'crowd';
+  if (onpick) { el.setAttribute('role', 'radiogroup'); el.setAttribute('aria-label', 'Choose your character'); }
+  ORDER.forEach((l, i) => {
+    const b = document.createElement(onpick ? 'button' : 'div'); b.className = 'peep'; b.dataset.look = l; b.style.setProperty('--i', i); b.style.setProperty('--look', colorOf(l)); b.style.setProperty('--blink', (3.2 + ((i * 1.7) % 4)).toFixed(1) + 's');
+    if (onpick) { b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', NAMES[l]); b.onclick = () => onpick(l); }
+    b.innerHTML = maskSvg(l); el.append(b);
+  });
+  return el;
+}
+// Point every eye at a spot. The odd one looks away from it.
+export function watch(crowd, x, y) {
+  for (const b of crowd.children) {
+    const svg = b.querySelector('.mask-svg');
+    if (b.dataset.look === ODD) { const r = svg.getBoundingClientRect(); lookAt(svg, 2 * (r.left + r.width / 2) - x, 2 * (r.top + r.height / 2) - y); } else lookAt(svg, x, y);
+  }
+}
 
 export function playIntro(root, { full = true } = {}) {
   return new Promise((finish) => {
-    const stage = document.createElement('div');
-    stage.className = 'film';
-    stage.innerHTML = `
-      <div class="shot gate"><button class="gate-btn" type="button">${bigEye({ cls: 'shut' })}<span>Open your eye</span></button></div>
-      <button class="skip" type="button" hidden>Skip</button>`;
-    root.append(stage);
-    const skip = stage.querySelector('.skip');
-    let over = false; let wake = null;
-    const end = () => { if (over) return; over = true; wake?.(); stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).onfinish = () => stage.remove(); removeEventListener('keydown', esc); finish(); };
+    const stage = document.createElement('div'); stage.className = 'film asleep';
+    stage.innerHTML = `<div class="film-sky"><i class="rings"></i></div><button class="gate-btn" type="button"><span>Tap to turn the lights on</span></button><div class="film-mid"></div><div class="film-floor"></div><button class="skip" type="button" hidden>Skip</button>`;
+    const crowd = crowdEl(); stage.insertBefore(crowd, stage.querySelector('.gate-btn')); root.append(stage);
+    const $ = (s) => stage.querySelector(s); const mid = $('.film-mid'), skip = $('.skip'), btn = $('.gate-btn');
+    let over = false, wake = null;
+    const wait = (ms) => new Promise((r) => { if (over) return r(); const t = setTimeout(r, calm ? ms * 0.7 : ms); wake = () => { clearTimeout(t); r(); }; });
+    const anim = (el, frames, duration, opts = {}) => el.animate(frames, { duration: calm ? 1 : duration, easing: OUT, fill: 'both', ...opts, delay: calm ? 0 : opts.delay ?? 0 });
     const esc = (e) => { if (e.key === 'Escape') end(); };
-    addEventListener('keydown', esc);
-    skip.onclick = end;
-    const wait = (ms) => new Promise((r) => { if (over) return r(); const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r(); }; });
-    const anim = (el, frames, duration, opts = {}) => el.animate(frames, { duration: calm ? 1 : duration, easing: EASE, fill: 'both', ...opts });
-    const shot = (cls, html) => { const s = document.createElement('div'); s.className = 'shot ' + cls; s.innerHTML = html; stage.insertBefore(s, skip); return s; };
-    const bars = async (color) => {
-      const b = document.createElement('div'); b.className = 'bars'; b.style.color = color; b.innerHTML = '<i></i>'.repeat(6); stage.insertBefore(b, skip); fx('wipe');
-      [...b.children].forEach((e, i) => anim(e, [{ transform: `translateY(${i % 2 ? 102 : -102}%)` }, { transform: 'translateY(0)' }], 480, { delay: calm ? 0 : i * 45 }));
-      await wait(760);
-      return () => { [...b.children].forEach((e, i) => anim(e, [{ transform: 'translateY(0)' }, { transform: `translateY(${i % 2 ? -102 : 102}%)` }], 480, { delay: calm ? 0 : i * 45 })); setTimeout(() => b.remove(), 900); };
-    };
-    const words = (el) => [...el.querySelectorAll('.say b')].forEach((w, i) => anim(w, [{ transform: 'translateY(110%) rotate(6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 520, { delay: calm ? 0 : i * 85 }));
-    const say = (s) => `<p class="say">${s.split(' ').map((w) => `<span><b>${w}</b></span>`).join(' ')}</p>`;
+    const end = () => { if (over) return; over = true; wake?.(); removeEventListener('keydown', esc); stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => stage.remove(); finish(); };
+    addEventListener('keydown', esc); skip.onclick = end; btn.focus({ preventScroll: true });
+    const peeps = [...crowd.children];
+    const jump = (el, delay = 0, high = 30) => anim(el.querySelector('.mask-svg'), [{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: 0.18 }, { transform: `translateY(-${high}%) scale(.94,1.08)`, offset: 0.5 }, { transform: 'scale(1.08,.9)', offset: 0.8 }, { transform: 'none' }], 560, { delay, fill: 'none' });
+    const say = (text) => { mid.querySelector('.say')?.remove(); const p = document.createElement('p'); p.className = 'say'; p.innerHTML = text.split(' ').map((w) => `<b>${w}</b>`).join(' '); mid.append(p); [...p.children].forEach((w, i) => anim(w, [{ transform: 'translateY(40%) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380, { delay: i * 60, easing: SPRING })); };
 
-    const gate = stage.querySelector('.gate'); const btn = stage.querySelector('.gate-btn');
-    btn.focus({ preventScroll: true });
     btn.onclick = async () => {
-      btn.onclick = null; unlock();
-      const eye = btn.querySelector('.big-eye'); eye.classList.remove('shut'); fx('sting'); btn.classList.add('open');
-      if (!full) { await wait(900); return end(); }
-      skip.hidden = false; music('tense');
-      await wait(1300); if (over) return;
-      anim(eye, [{ transform: 'scale(1)' }, { transform: 'scale(9)' }], 1100); fx('roll');
-      await wait(900); if (over) return;
-
-      // Shot 2: four windows, one room
-      let lift = await bars(C.ink); if (over) return; gate.remove();
-      const room = ROOMS[0];
-      const v = { clock: 'nine', painting: 'ship', window: 'moon', lamp: 'on', books: 'five', candles: 'one', chair: 'empty', plant: 'alive', rug: 'stripes' };
-      const two = shot('four', `<div class="panes">${[0, 1, 2, 3].map(() => `<div class="pane">${roomSvg(room.id, v)}</div>`).join('')}</div>${say('Everyone walks into the same room.')}`);
-      lift(); words(two);
-      two.querySelectorAll('.pane').forEach((p, i) => anim(p, [{ transform: `translateY(60vh) rotate(${i % 2 ? 9 : -9}deg)` }, { transform: `rotate(${[-1.5, 1, -0.8, 1.6][i]}deg)` }], 700, { delay: 180 + i * 130 }));
-      [0.3, 0.43, 0.56, 0.69].forEach((d) => fx('thud', d));
-      await wait(3100); if (over) return;
-      const odd = two.querySelectorAll('.pane')[2];
-      fx('flicker'); odd.classList.add('flick');
-      await wait(380); if (over) return;
-      odd.innerHTML = roomSvg(room.id, { ...v, clock: 'three', window: 'figure', chair: 'cat', lamp: 'off' }); odd.classList.add('odd'); fx('sting');
-      two.querySelector('.say').outerHTML = say('Except one of you.'); words(two);
+      btn.onclick = null; unlock(); fx('lights'); stage.classList.remove('asleep'); btn.classList.add('gone');
+      peeps.forEach((p, i) => jump(p, 60 + Math.abs(i - 3.5) * 55)); peeps.forEach((p) => lookAt(p.querySelector('.mask-svg')));
+      if (!full) { await wait(950); return end(); }
+      skip.hidden = false; await wait(1000); if (over) return;
+      music('lounge');
+      const room = ROOMS[0], v = { clock: 'nine', painting: 'ship', window: 'moon', lamp: 'on', books: 'five', candles: 'one', chair: 'empty', plant: 'alive', rug: 'stripes' };
+      const card = document.createElement('div'); card.className = 'film-room'; card.innerHTML = roomSvg(room.id, v); mid.append(card);
+      anim(card, [{ transform: 'translateY(-120%) rotate(-8deg)' }, { transform: 'rotate(-1deg)' }], 620, { easing: SPRING }); fx('pop', 0.15); fx('thud', 0.3);
+      const at = () => { const r = card.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      peeps.forEach((p) => lookAt(p.querySelector('.mask-svg'), ...at()));
+      say('Everyone sees the same room.');
       await wait(2700); if (over) return;
-
-      // Shot 3: nobody knows who
-      lift = await bars(C.wine); if (over) return; two.remove();
-      const three = shot('faces', `<div class="row">${LOOKS.map((l) => `<div>${maskSvg(l)}</div>`).join('')}</div>${say('Nobody knows who. Not even them.')}`);
-      lift(); words(three);
-      const m = [...three.querySelectorAll('.mask-svg')];
-      m.forEach((e, i) => anim(e.parentNode, [{ transform: 'translateY(70vh)' }, { transform: `translateY(${i % 2 ? 14 : -10}px) rotate(${(i % 3 - 1) * 4}deg)` }], 560, { delay: i * 70 }));
-      const glance = (i) => { const b = m[i].getBoundingClientRect(); m.forEach((e, k) => (k === i ? lookAt(e) : lookAt(e, b.left + b.width / 2, b.top + b.height / 2, 6))); fx('gaze'); };
-      for (const i of [5, 1, 6]) { await wait(850); if (over) return; glance(i); }
-      await wait(800); if (over) return;
-      m.forEach((e) => lookAt(e)); fx('thud');
-      await wait(900); if (over) return;
-
-      // Shot 4: title
-      lift = await bars(C.ink); if (over) return; three.remove();
-      const four = shot('title', logo()); lift(); fx('title');
-      four.querySelectorAll('.logo > *').forEach((e, i) => anim(e, [{ transform: `translateY(${i % 2 ? '-' : ''}90vh) rotate(${i % 2 ? 40 : -40}deg)` }, { transform: 'none' }], 620, { delay: i * 70 }));
-      await wait(2500); end();
+      fx('flicker'); card.classList.add('flick'); await wait(300); if (over) return;
+      card.innerHTML = roomSvg(room.id, { ...v, clock: 'three', window: 'figure', chair: 'cat', lamp: 'off' }); card.classList.add('odd');
+      const odd = peeps.find((p) => p.dataset.look === ODD); odd.classList.add('odd'); jump(odd, 0, 20); babble(ODD, 'wait is that a cat?');
+      say('Except one of you.');
+      await wait(1500); if (over) return;
+      const r = odd.getBoundingClientRect(); fx('gaze'); peeps.forEach((p) => p !== odd && lookAt(p.querySelector('.mask-svg'), r.left + r.width / 2, r.top + r.height / 2));
+      await wait(1500); if (over) return;
+      anim(card, [{ transform: 'rotate(-1deg)' }, { transform: 'translateY(-130%) rotate(6deg)' }], 420, { easing: 'cubic-bezier(.5,0,.75,0)' }); odd.classList.remove('odd'); say('Find them.'); fx('sting');
+      await wait(1700); end();
     };
+    if (matchMedia('(hover: none)').matches) peeps.forEach((p, i) => lookAt(p.querySelector('.mask-svg'), innerWidth / 2 + (p.dataset.look === ODD ? 600 : 0), 0));
   });
 }
-
-export const logo = () => `<h1 class="logo" aria-label="Odd Eye"><span class="logo-eye">${bigEye({ iris: C.mustard })}</span><span>D</span><span>D</span><em></em><span>E</span><span>Y</span><span>E</span></h1>`;
