@@ -197,3 +197,4 @@ None yet.
 | Date | What was done |
 |---|---|
 | 2026-12-25 | Planning completed: concept review, market and hardware check, stack, design, roadmap. No game code written yet. |
+| 2026-12-25 | Built **Odd Eye**, a smaller 2D party game on the same "who sees it wrong?" idea, in [odd-eye/](odd-eye/). It has its own [PROGRESS.md](odd-eye/PROGRESS.md). No work done on the horror game itself. |

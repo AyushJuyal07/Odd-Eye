@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [ { "name": "odd-eye", "runtimeExecutable": "node", "runtimeArgs": ["odd-eye/server.js"], "port": 3210 } ] }
