@@ -1,11 +1,13 @@
 # THE OTHER SIDE: Progress
 
-The single source of truth for what is done and what remains.
+> This is the plan for the horror game only. No code has been written for it, and work has moved to smaller games first. The current one is **Cough It Up**: see its [PROGRESS.md](cough-it-up/PROGRESS.md), or the [README](README.md) for all three.
+
+The single source of truth for what is done and what remains on this game.
 Design: [docs/DESIGN.md](docs/DESIGN.md) · Tech: [docs/TECH.md](docs/TECH.md)
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 **Current phase:** Phase 0, Foundation (not started)
-**Next action:** create the Git repository and install Godot 4.8
+**Next action:** none for now. To pick it up again, start with Phase 0
 **Blocked by:** nothing
 
 | Phase | Goal | Status |
@@ -41,7 +43,7 @@ Design: [docs/DESIGN.md](docs/DESIGN.md) · Tech: [docs/TECH.md](docs/TECH.md)
 
 *Question: can this machine and these tools make this game?*
 
-- [ ] Create Git repository with LFS, `.gitignore`, `CREDITS.md`
+- [ ] Set up Git LFS (the repository already exists), `.gitignore`, `CREDITS.md`
 - [ ] Install Godot 4.8 and Blender
 - [ ] Create the Godot project with the layout from TECH.md
 - [ ] Benchmark: dark corridor, 4 flashlights, 720p Low on this laptop
@@ -198,3 +200,4 @@ None yet.
 |---|---|
 | 2026-12-25 | Planning completed: concept review, market and hardware check, stack, design, roadmap. No game code written yet. |
 | 2026-12-25 | Built **Odd Eye**, a smaller 2D party game on the same "who sees it wrong?" idea, in [odd-eye/](odd-eye/). It has its own [PROGRESS.md](odd-eye/PROGRESS.md). No work done on the horror game itself. |
+| 2026-12-26 | Built a prototype of **Cough It Up**, a party brawler about stealing a key, in [cough-it-up/](cough-it-up/). No work done on the horror game itself. |

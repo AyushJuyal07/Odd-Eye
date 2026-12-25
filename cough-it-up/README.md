@@ -2,6 +2,8 @@
 
 Someone swallowed the key. Shake it out of them. For 2 to 8 friends, best with 4 or more.
 
+Why it works the way it does: [DESIGN.md](DESIGN.md). What is done and what is left: [PROGRESS.md](PROGRESS.md).
+
 This is a one-room prototype to answer one question: **are people laughing by round three?** It is separate from Odd Eye and shares no files with it.
 
 ## Play
@@ -24,7 +26,16 @@ Open http://localhost:3220, start a room, and share the invite link. Friends mus
 | Space | Shove. While shaking: throw. While being shaken: wriggle free |
 | Q | Spit something, which knocks people over |
 
-Phones get a joystick and buttons. Landscape works best.
+With a mouse, left click also shoves and right click also grabs. Phones get a joystick and buttons, and landscape works best.
+
+## If something goes wrong
+
+| You see | What to do |
+|---|---|
+| `EADDRINUSE: address already in use` | The game is already running, often in another terminal. Close that one with `Ctrl+C`, or start this one on another port: `PORT=3221 npm start` in Git Bash, or `$env:PORT=3221; npm start` in PowerShell |
+| `Cannot find package 'ws'` | Run `npm install` in this folder first |
+| The page stops responding | Check the terminal is still open. Closing it ends every game |
+| It is slow | Close other tabs. The game lowers its own picture quality when it struggles |
 
 ## A round
 

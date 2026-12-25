@@ -1,7 +1,8 @@
 # Cough It Up: Progress
 
 **Last updated:** 2026-12-26
-**Status:** one-room prototype, playable with bots
+**Branch:** `prototype/cough-it-up`, on GitHub
+**Status:** one-room prototype, playable with bots. Not yet played by a group of real people
 **Next action:** play three rounds with real friends and answer the questions below
 
 ## Done
@@ -13,6 +14,8 @@
 - [x] One furnished 3D room, eight characters, sounds and music
 - [x] Keyboard, mouse and touch controls
 - [x] Own movement predicted, tested with 120 ms of added delay
+- [x] 10 automated tests, including 135 full bot rounds
+- [x] About 73 fps with 5 characters and 48 with 8, on the development laptop
 
 ## Questions for the playtest
 
@@ -24,6 +27,7 @@
 
 ## Remaining
 
+- [ ] Put it online so friends outside your Wi-Fi can join
 - [ ] Check on real phones (only emulated so far)
 - [ ] Listen to the sounds (never checked by ear)
 - [ ] Check that nobody else uses the name
@@ -42,3 +46,4 @@
 | Date | What was done |
 |---|---|
 | 2026-12-26 | Prototype built on branch `prototype/cough-it-up` and played through with bots. |
+| 2026-12-26 | Branch pushed to GitHub. Design notes and troubleshooting written, and a front page added for the whole repository. |
