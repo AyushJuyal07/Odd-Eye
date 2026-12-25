@@ -29,7 +29,7 @@ export function album(id, view, keys, w = 480, h = 320) {
   const r = renderer(), scene = new T.Scene(), k = furnish(scene, id, view), out = {}; const [hw, hd] = [k.w / 2, k.d / 2]; k.ticks.forEach((f) => f(0.6));
   const cam = new T.PerspectiveCamera(38, w / h, 0.05, 40), pr = r.getPixelRatio(), size = r.getSize(new T.Vector2()); r.setPixelRatio(1); r.setSize(w, h, false);
   for (const key of keys) {
-    if (key === '*') { cam.fov = 62; cam.position.set(0.6, 2.7, hd - 0.4); cam.lookAt(-0.1, 1.35, -hd); } else {
+    if (key === '*') { cam.fov = 66; cam.position.set(1.3, 2.9, hd - 1.3); cam.lookAt(-0.1, 1.35, -hd); } else {
       const o = k.objs[key]; const dist = Math.max(1.5, o.r * 2.6); const dir = V(-o.at.x / hw, 0, -o.at.z / hd); if (dir.length() < 0.42) dir.set(0.15, 0, 1); else if (Math.abs(dir.x) > Math.abs(dir.z)) dir.set(Math.sign(dir.x), 0, dir.z * 0.3); else dir.set(dir.x * 0.3, 0, Math.sign(dir.z)); dir.normalize(); cam.fov = 38;
       cam.position.copy(o.at).addScaledVector(dir, dist); cam.position.y = Math.min(k.h - 0.3, o.at.y + (o.at.y < 1.9 ? dist * 0.42 : 0.05)); cam.position.x = T.MathUtils.clamp(cam.position.x, -hw + 0.3, hw - 0.3); cam.position.z = T.MathUtils.clamp(cam.position.z, -hd + 0.3, hd - 0.3); cam.lookAt(o.at);
     }
@@ -74,7 +74,7 @@ export class World {
   toWorld(x, y) { return [(x / 1200 - 0.5) * 12, (y / 800 - 0.5) * 10]; }
   add(id, look, i, n, me) {
     const c = critter(look); c.root.userData.pid = id; c.eyes.forEach((e) => e.g.traverse((o) => { o.userData.eye = true; }));
-    const x = (i - (n - 1) / 2) * Math.min(1.45, 9.6 / n), z = this.dims[1] / 2 - 2.1 + (i % 2) * 0.7; c.root.position.set(x, 0, z); c.root.rotation.y = Math.PI; this.scene.add(c.root);
+    const x = (i - (n - 1) / 2) * Math.min(1.45, 9.6 / n), z = { study: 0.3, kitchen: 2.9, nursery: -0.6, motel: 1.0, train: 0.9 }[this.id] + (i % 2) * 0.7; c.root.position.set(x, 0, z); c.root.rotation.y = Math.PI; this.scene.add(c.root);
     const p = { id, c, v: V(), to: V(x, 0, z), turn: Math.PI, hop: 0, walk: 0, me }; this.people.set(id, p); if (me) { this.me = p; this.camAt.set(x, 2, z + 3); } this.lights(p); return p;
   }
   remove(id) { this.people.get(id)?.c.root.removeFromParent(); this.people.delete(id); }
@@ -93,7 +93,7 @@ export class World {
     this.lag = (this.lag ?? 0.016) * 0.96 + dt * 0.04; if (this.t > 2 && this.lag > 0.034 && !this.eased) { this.eased = this.t; quality = Math.max(0.8, quality * 0.7); this.w = 0; if (quality <= 0.8) this.gl.shadowMap.autoUpdate = false; } if (this.eased && this.t - this.eased > 3) this.eased = 0;
     this.t += dt; const t = this.t; this.resize(); this.kit?.ticks.forEach((f) => f(t)); const me = this.me; const lerp = T.MathUtils.lerp;
     for (const p of this.people.values()) {
-      const at = p.c.root.position; const want = V(); let speed = 3.3;
+      const at = p.c.root.position; if (!p.set && this.kit) { at.copy(this.free(at.x, at.z)); p.to.copy(at); p.set = true; } const want = V(); let speed = 3.3;
       if (p.me) {
         let fx = 0, fz = 0; for (const [a, b] of this.held) { fx += a; fz += b; }
         if (fx || fz) { this.goal = null; this.face = null; const l = Math.hypot(fx, fz); fx /= l; fz /= l; want.set(Math.cos(this.yaw) * fx + Math.sin(this.yaw) * fz, 0, -Math.sin(this.yaw) * fx + Math.cos(this.yaw) * fz); this.yaw -= fx * dt * 1.5; }
@@ -121,7 +121,14 @@ export class World {
       if (best !== this.near) { this.mark(this.near, false); this.near = best; this.mark(best, true); this.on.near(best); }
       // camera: behind and above, pulled in when a wall is in the way
       const a = me.c.root.position; const look = V(a.x, 1.15, a.z); const dir = V(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); let l = this.dist; const [hw, hd, h] = [this.dims[0] / 2 - 0.25, this.dims[1] / 2 - 0.25, this.dims[2] - 0.25];
-      for (const [q, k, lim] of [[dir.x, look.x, hw], [dir.z, look.z, hd]]) if (q) l = Math.min(l, ((q > 0 ? lim : -lim) - k) / q); if (dir.y > 0) l = Math.min(l, (h - look.y) / dir.y); if (this.kit && (this.probe = (this.probe || 0) + 1) % 3 === 1) { this.ray.set(look, dir); this.ray.far = this.dist + 0.3; const b = this.ray.intersectObject(this.kit.root, true).find((q) => q.object.visible && q.object.material.opacity === 1); this.block = b ? b.distance - 0.22 : 1e9; this.ray.far = Infinity; } l = Math.max(0.75, Math.min(l, this.block ?? 1e9)); const want = look.clone().addScaledVector(dir, l); if (l < 2.2 && !(this.block < this.dist)) want.y = Math.min(h, want.y + (2.2 - l) * 0.55); this.camAt.lerp(want, Math.min(1, dt * 9)); this.cam.position.copy(this.camAt); const ahead = look.clone().addScaledVector(dir, -0.7); ahead.y = look.y + 0.12 - Math.sin(this.pitch) * 0.5; this.cam.lookAt(ahead); me.c.root.visible = this.camAt.distanceTo(look) > 0.95;
+      for (const [q, k, lim] of [[dir.x, look.x, hw], [dir.z, look.z, hd]]) if (q) l = Math.min(l, ((q > 0 ? lim : -lim) - k) / q); if (dir.y > 0) l = Math.min(l, (h - look.y) / dir.y); // something in the way? look from higher up before moving in close
+      const roomFor = (q) => { let n = this.dist; for (const [c, k, lim] of [[q.x, look.x, hw], [q.z, look.z, hd]]) if (c) n = Math.min(n, ((c > 0 ? lim : -lim) - k) / c); return q.y > 0 ? Math.min(n, (h - look.y) / q.y) : n; };
+      if (this.kit && (this.probe = (this.probe || 0) + 1) % 4 === 1) {
+        let top = null; for (const lift of [0, 0.3, 0.62]) { const p = Math.min(1.15, this.pitch + lift); const q = V(Math.sin(this.yaw) * Math.cos(p), Math.sin(p), Math.cos(this.yaw) * Math.cos(p)); this.ray.set(look, q); const max = roomFor(q); this.ray.far = max + 0.2; const hit = this.ray.intersectObject(this.kit.root, true).find((m) => m.object.visible); const n = Math.min(max, hit ? hit.distance - 0.22 : 1e9); if (!top || n > top.n + 0.35) top = { lift, n, hit: !!hit }; if (n > 2.6) break; }
+        this.ray.far = Infinity; this.best = top;
+      }
+      if (this.best?.lift) { const p = Math.min(1.15, this.pitch + this.best.lift); dir.set(Math.sin(this.yaw) * Math.cos(p), Math.sin(p), Math.cos(this.yaw) * Math.cos(p)); }
+      l = Math.max(0.75, Math.min(roomFor(dir), this.best?.n ?? 1e9)); const want = look.clone().addScaledVector(dir, l); if (l < 2.2 && !this.best?.hit) want.y = Math.min(h, want.y + (2.2 - l) * 0.55); this.camAt.lerp(want, Math.min(1, dt * 9)); this.cam.position.copy(this.camAt); const ahead = look.clone().addScaledVector(dir, -0.7); ahead.y = look.y + 0.12 - Math.sin(this.pitch) * 0.5; this.cam.lookAt(ahead); me.c.root.visible = this.camAt.distanceTo(look) > 0.95;
       if (this.kit?.root.userData.shake) { this.cam.position.y += Math.sin(t * 17) * 0.004 + Math.sin(t * 5.3) * 0.006; }
     }
     this.gl.render(this.scene, this.cam);
