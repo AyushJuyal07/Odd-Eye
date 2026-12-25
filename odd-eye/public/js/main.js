@@ -103,7 +103,7 @@ setInterval(() => {
 }, 200);
 
 function seatEl(p, { button, tag = 'div' } = {}) {
-  const el = h((button ? 'button' : tag) + '.seat', button ? { type: 'button', onclick: button } : {}, h('div.seat-mask', { html: maskSvg(p.look) }), h('span.seat-name', {}, p.id === S.you ? `${p.name} (you)` : p.name));
+  const el = h((button ? 'button' : tag) + '.seat', button ? { type: 'button', onclick: button } : {}, h('div.seat-mask', { html: maskSvg(p.look) }), h('span.seat-name', {}, p.id === S.you ? [h('span.own', {}, p.name + ' '), '(you)'] : p.name));
   el.dataset.id = p.id;
   $('.mask-svg', el).style.setProperty('--blink', (3 + Math.random() * 5).toFixed(1) + 's');
   return el;
@@ -111,7 +111,12 @@ function seatEl(p, { button, tag = 'div' } = {}) {
 function bubble(id, text) {
   const s = $(`.table .seat[data-id="${id}"]`); if (!s) return;
   $$('.bubble').forEach((x) => x.remove()); // one voice at a time
-  const b = h('div.bubble', {}, text); s.append(b); setTimeout(() => b.remove(), 5200);
+  const b = h('div.bubble', {}, text); s.append(b);
+  // keep it on screen: slide the bubble in from the edge, and the tail back over the speaker
+  const mid = centre(s)[0], half = b.offsetWidth / 2, edge = 8, width = document.documentElement.clientWidth;
+  const dx = Math.max(edge + half - mid, Math.min(0, width - edge - half - mid));
+  b.style.setProperty('--dx', dx + 'px'); b.style.setProperty('--tail', Math.max(14 - half, Math.min(half - 14, -dx)) + 'px');
+  setTimeout(() => b.remove(), 5200);
 }
 const centre = (el) => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
 function aimAll(root, targetOf) {

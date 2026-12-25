@@ -114,8 +114,8 @@ input:focus-visible { outline: 0; box-shadow: inset 0 -5px var(--mustard); }
 .seat.off { opacity: .4; }
 button.seat:hover .seat-mask { transform: rotate(-4deg) scale(1.06); }
 .seat small { font-size: .82rem; color: var(--mustard); font-weight: 600; }
-.bubble { position: absolute; bottom: calc(100% - 4px); left: 50%; z-index: 8; width: max-content; max-width: 210px; background: var(--bone); color: var(--ink); font-size: .95rem; font-weight: 600; line-height: 1.25; padding: .6em .9em; pointer-events: none; animation: bub 5.2s both; }
-.bubble::after { content: ''; position: absolute; left: calc(50% - 8px); top: 99%; border: 8px solid transparent; border-top: 11px solid var(--bone); border-bottom: 0; }
+.bubble { position: absolute; bottom: calc(100% - 4px); left: calc(50% + var(--dx, 0px)); z-index: 8; text-wrap: balance; width: max-content; max-width: 210px; background: var(--bone); color: var(--ink); font-size: .95rem; font-weight: 600; line-height: 1.25; padding: .6em .9em; pointer-events: none; animation: bub 5.2s both; }
+.bubble::after { content: ''; position: absolute; left: calc(50% - 8px + var(--tail, 0px)); top: 99%; border: 8px solid transparent; border-top: 11px solid var(--bone); border-bottom: 0; }
 @keyframes bub { 0% { transform: translate(-50%, 14px) scale(.6) rotate(-5deg); opacity: 0; } 5%, 92% { transform: translate(-50%, 0) rotate(-1deg); opacity: 1; } 100% { transform: translate(-50%, -6px); opacity: 0; } }
 
 /* ---- lobby ---- */
@@ -208,13 +208,17 @@ figcaption { font: 900 1.5rem/1.1 'Londrina Solid', sans-serif; padding-top: 10p
 
 /* ---- small screens ---- */
 @media (max-width: 860px) {
-  body { font-size: 16px; } #mute { position: static; display: block; width: 100%; padding: .9em; }
+  body { font-size: 16px; } #mute { position: static; display: block; width: 100%; height: 44px; padding: 0; }
   .home { grid-template-columns: 1fr; grid-template-rows: auto auto; } .home-eye { width: 96vw; left: 2vw; top: calc(3vh + 32vw); bottom: auto; } .home-title { padding: 3vh 5vw 60vw; } .home-title .logo { font-size: 25vw; } .home-title p { display: none; } .home-form { clip-path: polygon(0 3%, 100% 0, 100% 100%, 0 100%); padding: 44px 6vw 60px; }
   .panes { grid-template-columns: 1fr 1fr; gap: 5vw; width: 84vw; } .row { grid-template-columns: repeat(4, 1fr); gap: 6vw 4vw; width: 84vw; }
-  .play { height: auto; min-height: 100dvh; gap: 10px; padding: 10px 10px 40px; grid-template: 'bar' auto 'room' auto 'table' auto 'talk' 1fr / minmax(0, 1fr); }
+  /* the whole round fits one screen: only the log scrolls, so the timer and the vote button never leave */
+  .play { height: calc(100dvh - 44px); min-height: 560px; gap: 10px; padding: 0 10px 10px; grid-template: 'bar' auto 'room' auto 'table' auto 'talk' minmax(0, 1fr) / minmax(0, 1fr); }
+  .play > .bar { position: sticky; top: 0; z-index: 9; margin: 0 -10px; padding: 10px 10px 6px; background: inherit; }
+  .play .prompt { font-size: 1.55rem; } .play .talk { gap: 8px; } .play .act { gap: 8px; flex: 0 1 auto; min-height: 0; overflow-y: auto; align-content: start; }
+  .play .chips { min-height: 42px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -10px; padding-right: 10px; } .play .chips button { flex: none; } .play .lines { grid-template-columns: 1fr 1fr; } .play .lines button { padding: .5em .7em; min-height: 44px; line-height: 1.2; }
   .room { container-type: inline-size; } .pic { width: 100%; box-shadow: none; } .timer-eye { width: 54px; } .timer-num { font-size: 1.8rem; }
-  .play .table { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); justify-items: center; gap: 12px 4px; } .play .seat { width: 100%; } .play .seat-mask { max-width: 54px; } .play .seat .stares { right: 0; } .seat-name { font-size: .85rem; } .bubble { max-width: 150px; font-size: .85rem; }
-  .log { max-height: 26vh; } .chips button { min-height: 42px; }
+  .play .table { gap: 4px; } .play .seat { flex: 1 1 0; width: auto; max-width: 84px; } .play .seat-name { font-size: .78rem; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .play .seat-name .own { display: none; } .play .speaking .seat-name { padding: 0 .2em; } .play .seat-mask { max-width: 54px; } .play .seat .stares { right: 0; } .seat-name { font-size: .85rem; } .bubble { max-width: 150px; font-size: .85rem; }
+  .log { min-height: 0; } .chips button { min-height: 42px; }
   .ballot { grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; } .ballot .seat { padding: 16px 10px; } .ballot .seat-mask { max-width: 76px; min-height: 70px; }
   .pair, .how-pair { grid-template-columns: 1fr; width: 100%; } .diffs li { grid-template-columns: 1fr 1fr; } .diffs b { grid-column: 1 / -1; }
 }
