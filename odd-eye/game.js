@@ -6,7 +6,7 @@ const BOT_NAMES = ['Mabel', 'Otto', 'Ines', 'Rufus', 'Dot', 'Casper', 'Wilma'];
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 8;
 const PACE = { quick: 0.7, normal: 1, relaxed: 1.5 };
-const TIME = { card: 5000, look: 12000, turn: 25000, debate: 70000, vote: 25000, reveal: 11000, guess: 18000, compare: 45000 };
+const TIME = { card: 5000, look: 30000, turn: 25000, debate: 70000, vote: 25000, reveal: 11000, guess: 18000, compare: 45000 };
 const SCALED = new Set(['look', 'turn', 'debate', 'vote', 'guess']);
 
 export class Table {

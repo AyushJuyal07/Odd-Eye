@@ -1,7 +1,11 @@
 // The opening: a crowd asleep in the dark, the lights, one room, and one friend who sees it differently.
 import { bigEye, maskSvg, lookAt, colorOf, NAMES } from './masks.js';
-import { ROOMS, roomSvg } from './rooms.js';
+import { roomSvg } from './rooms.js';
 import { fx, unlock, music, babble } from './audio.js';
+import { pictures } from './shots.js';
+
+const SAME = { clock: 'nine', painting: 'ship', window: 'moon', lamp: 'on', books: 'five', candles: 'one', chair: 'empty', plant: 'alive', rug: 'stripes' }, DIFF = { ...SAME, clock: 'three', window: 'figure', painting: 'eye', lamp: 'off' };
+const snap = (view) => pictures('study', view, ['*'], 900, 525).then((p) => (p ? `<img src="${p['*']}" alt="">` : roomSvg('study', view)));
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OUT = 'cubic-bezier(.23,1,.32,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)';
@@ -34,6 +38,7 @@ export function playIntro(root, { full = true } = {}) {
     stage.innerHTML = `<div class="film-sky"><i class="rings"></i></div><button class="gate-btn" type="button"><span>Tap to turn the lights on</span></button><div class="film-mid"></div><div class="film-floor"></div><button class="skip" type="button" hidden>Skip</button>`;
     const crowd = crowdEl(); stage.insertBefore(crowd, stage.querySelector('.gate-btn')); root.append(stage);
     const $ = (s) => stage.querySelector(s); const mid = $('.film-mid'), skip = $('.skip'), btn = $('.gate-btn');
+    const film = full ? snap(SAME).then(async (a) => [a, await snap(DIFF)]) : null;
     let over = false, wake = null;
     const wait = (ms) => new Promise((r) => { if (over) return r(); const t = setTimeout(r, calm ? ms * 0.7 : ms); wake = () => { clearTimeout(t); r(); }; });
     const anim = (el, frames, duration, opts = {}) => el.animate(frames, { duration: calm ? 1 : duration, easing: OUT, fill: 'both', ...opts, delay: calm ? 0 : opts.delay ?? 0 });
@@ -50,16 +55,16 @@ export function playIntro(root, { full = true } = {}) {
       if (!full) { await wait(950); return end(); }
       skip.hidden = false; await wait(1000); if (over) return;
       music('lounge');
-      const room = ROOMS[0], v = { clock: 'nine', painting: 'ship', window: 'moon', lamp: 'on', books: 'five', candles: 'one', chair: 'empty', plant: 'alive', rug: 'stripes' };
-      const card = document.createElement('div'); card.className = 'film-room'; card.innerHTML = roomSvg(room.id, v); mid.append(card);
+      const [same, diff] = await film; if (over) return;
+      const card = document.createElement('div'); card.className = 'film-room'; card.innerHTML = same; mid.append(card);
       anim(card, [{ transform: 'translateY(-120%) rotate(-8deg)' }, { transform: 'rotate(-1deg)' }], 620, { easing: SPRING }); fx('pop', 0.15); fx('thud', 0.3);
       const at = () => { const r = card.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
       peeps.forEach((p) => lookAt(p.querySelector('.mask-svg'), ...at()));
       say('Everyone sees the same room.');
       await wait(2700); if (over) return;
       fx('flicker'); card.classList.add('flick'); await wait(300); if (over) return;
-      card.innerHTML = roomSvg(room.id, { ...v, clock: 'three', window: 'figure', chair: 'cat', lamp: 'off' }); card.classList.add('odd');
-      const odd = peeps.find((p) => p.dataset.look === ODD); odd.classList.add('odd'); jump(odd, 0, 20); babble(ODD, 'wait is that a cat?');
+      card.innerHTML = diff; card.classList.add('odd');
+      const odd = peeps.find((p) => p.dataset.look === ODD); odd.classList.add('odd'); jump(odd, 0, 20); babble(ODD, 'wait who is that?');
       say('Except one of you.');
       await wait(1500); if (over) return;
       const r = odd.getBoundingClientRect(); fx('gaze'); peeps.forEach((p) => p !== odd && lookAt(p.querySelector('.mask-svg'), r.left + r.width / 2, r.top + r.height / 2));

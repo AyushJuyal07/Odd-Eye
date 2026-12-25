@@ -21,7 +21,7 @@ Talk on a call or in the same room. Typing also works.
 
 ## Rules
 
-1. Study the room for a few seconds. One player has three details wrong and is not told.
+1. Walk around the room for 30 seconds (WASD or tap, drag to look, E to check something). One player has three details wrong and is not told.
 2. Take turns saying one thing you see. Tap an object to tell the truth, lie, or stay vague.
 3. Argue. Tap a face to stare at someone; everyone sees who is staring.
 4. Vote for a player, or for "Nobody".
@@ -44,12 +44,17 @@ Talk on a call or in the same room. Typing also works.
 | `public/js/masks.js` | The eight characters and the big eye |
 | `public/js/intro.js` | Opening film |
 | `public/js/audio.js` | Music and effects, generated in code |
+| `public/js/world/` | The 3D rooms, furniture, characters and camera (`rooms3d.js` holds the rooms) |
+| `public/js/shots.js` | Loads the 3D code and takes pictures of rooms for the reveal |
+| `public/vendor/three.js` | Three.js 0.188, trimmed to what the game uses |
 | `public/js/main.js` | All screens |
 
 The server sends each player only their own view, so the answer cannot be found in browser tools.
 
-**Adding a room:** add an entry to `ROOMS` in `rooms.js` with `details` and a `draw` function. `npm test` checks that every option is drawn, unique and clickable.
+**Adding a room:** add an entry to `ROOMS` in `rooms.js` with `details` and a flat `draw` function (used when a device cannot draw 3D), then build it with the same detail names in `world/rooms3d.js`. `npm test` checks the flat version.
 
 Tables live in memory, so restarting the server ends all games.
+
+Three.js is under the MIT License (`public/vendor/three.LICENSE.txt`).
 
 Fonts: Titan One and Baloo 2, both under the SIL Open Font License.

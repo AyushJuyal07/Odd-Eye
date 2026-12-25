@@ -31,7 +31,7 @@ export function createServer({ speed = 1 } = {}) {
       const file = path.join(PUBLIC, url === '/' ? 'index.html' : url);
       if (!file.startsWith(PUBLIC + path.sep)) throw new Error('outside public');
       const body = await readFile(file);
-      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': file.endsWith('.woff2') ? 'max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff' });
+      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': /\.woff2$|[\\/]vendor[\\/]/.test(file) ? 'max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff' });
       res.end(body);
     } catch { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Nothing here.'); }
   });

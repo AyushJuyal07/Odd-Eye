@@ -1,6 +1,7 @@
 import { C, roomById, roomSvg } from './rooms.js';
 import { LOOKS, maskSvg, faceSvg, bigEye, lookAt, colorOf } from './masks.js';
 import { playIntro, logo, crowdEl, watch } from './intro.js';
+import { ready, pictures } from './shots.js';
 import { fx, babble, music, unlock, toggleMute, isMuted } from './audio.js';
 
 // ---- tiny DOM helpers ----
@@ -165,9 +166,10 @@ function howTo() {
   const d = h('dialog.how', { onclick: (e) => { if (e.target === d) close(); }, onclose: () => d.remove() },
     h('div.how-in', {}, h('h2', {}, 'How to play'),
       h('div.how-pair', {}, h('figure', {}, h('div', { html: roomSvg('study', v) }), h('figcaption', {}, 'What everyone sees')), h('figure.odd', {}, h('div', { html: roomSvg('study', { ...v, clock: 'three', window: 'figure', chair: 'cat' }) }), h('figcaption', {}, 'What the odd eye sees'))),
-      h('ol', {}, h('li', {}, h('b', {}, 'Study the room. '), 'One of you has three details wrong, and is not told.'), h('li', {}, h('b', {}, 'Say one thing you see. '), 'Too exact and you may expose yourself. Too vague and you look guilty.'), h('li', {}, h('b', {}, 'Think it might be you? '), 'Lie. Blend in.'), h('li', {}, h('b', {}, 'Vote. '), 'Catching the odd eye earns 1. Getting away with it earns 2, plus 1 for naming a detail you had wrong.')),
+      h('ol', {}, h('li', {}, h('b', {}, 'Explore the room. '), 'Walk around and remember what you see. One of you has three details wrong, and is not told.'), h('li', {}, h('b', {}, 'Say one thing you see. '), 'Too exact and you may expose yourself. Too vague and you look guilty.'), h('li', {}, h('b', {}, 'Think it might be you? '), 'Lie. Blend in.'), h('li', {}, h('b', {}, 'Vote. '), 'Catching the odd eye earns 1. Getting away with it earns 2, plus 1 for naming a detail you had wrong.')),
       h('p.note', {}, 'Later rounds bend the rules. Sometimes nobody is odd at all.'), h('button.btn', { type: 'button', onclick: close }, 'Got it')));
   document.body.append(d); d.showModal();
+  const frames = $$('figure > div', d); [v, { ...v, clock: 'three', window: 'figure', painting: 'eye', lamp: 'off' }].reduce((p, x, i) => p.then(async () => { const a = await pictures('study', x, ['*'], 720, 420); if (a) frames[i].replaceChildren(h('img', { src: a['*'], alt: '' })); }), Promise.resolve());
 }
 
 // ---- lobby ----
@@ -197,95 +199,66 @@ function card() {
 
 // ---- the room: walk about, look, talk, argue ----
 const REACT = ['Hmm…', 'Liar!', 'Same!', 'Wait, what?', 'Ha!'];
+const TOUCH = matchMedia('(hover: none)').matches;
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-const BACK = 560, FRONT = 782; // how deep the floor goes, in room units (1200 x 800)
-const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-const reachY = (y) => 130 + ((y - BACK) / (FRONT - BACK)) * 500; // at the back wall you look up, at the front you look at the floor
-const noise = (s) => { let n = 7; for (const c of s) n = (n * 31 + c.charCodeAt(0)) >>> 0; return (n % 1000) / 1000; };
+const noise = (s) => { let n = 7; for (const c of s) n = (n * 31 + c.charCodeAt(0)) >>> 0; n ^= n >>> 13; n = Math.imul(n, 1540483477) >>> 0; return (n % 10007) / 10007; };
 
 function play() {
   const r0 = S.round; const room = roomById[r0.room];
-  const art = h('div.art'); const table = h('div.table.walkers'); const hint = h('button.hint', { type: 'button', hidden: true, onclick: () => use() });
-  const pic = h('div.pic', {}, art, table, hint); const log = h('div.log', { 'aria-live': 'polite' }); const act = h('div.act'); const focus = h('div.focus');
+  const flat = h('div.flat', { hidden: true }); const tags = h('div.table.tags'); const hint = h('button.hint', { type: 'button', hidden: true, onclick: () => use() }); const note = h('p.dark-note', { hidden: true });
+  const pic = h('div.pic', {}, flat, tags, hint, note); const log = h('div.log', { 'aria-live': 'polite' }); const act = h('div.act'); const focus = h('div.focus');
   const title = h('h2.prompt'); const sub = h('p.sub');
   const react = h('div.react', { 'aria-label': 'Quick reactions' }, REACT.map((t, n) => h('button', { type: 'button', onclick: () => shout(n) }, t)));
   const el = h('section.play', {}, h('header.bar', {}, h('div', {}, title, sub), timer()), h('div.room', {}, pic), h('aside.talk', {}, focus, log, react, act));
-  let drawn = null, mode = '', picked = null, seenLog = 0, focused = '', near = null, lastShout = 0;
+  let world = null, live = false, drawn = null, mode = '', picked = null, seenLog = 0, focused = '', near = null, lastShout = 0, last = 0, sent = 0, sentAt = '', stepped = 0;
+  const people = new Map(); // player id -> the name tag above their head
 
   const canTalk = () => S.round.playing && (S.phase === 'debate' || (S.phase === 'turn' && S.round.speaker === S.you));
   const say = (m) => { send({ t: 'say', ...m }); picked = null; mode = ''; drawAct(); };
-  function choose(k) { picked = k; fx('tap'); $$('.obj', art).forEach((o) => o.classList.toggle('hot', o.dataset.k === k)); mode = ''; drawAct(); }
+  function choose(k) { picked = k; fx('tap'); $$('.obj', flat).forEach((o) => o.classList.toggle('hot', o.dataset.k === k)); mode = ''; drawAct(); }
+  function jump(id) { if (world) world.hop(id); else hop(people.get(id)); }
   function shout(n) { if (performance.now() - lastShout < 900) return; lastShout = performance.now(); send({ t: 'emote', n }); shoutBy(S.you, n); }
-  function shoutBy(id, n) { const p = who(id); if (!REACT[n] || !p) return; bubble(id, REACT[n], true); babble(p.look, REACT[n]); hop($(`.seat[data-id="${id}"]`, table)); }
+  function shoutBy(id, n) { const p = who(id); if (!REACT[n] || !p) return; bubble(id, REACT[n], true); babble(p.look, REACT[n]); jump(id); }
+  function stare(id) { if (id === S.you) { fx('hop'); return jump(id); } if (!S.round.playing || S.phase === 'look') return; fx('gaze'); send({ t: 'gaze', id: S.round.gaze[S.you] === id ? null : id }); }
 
-  // ---- walking ----
-  const W = new Map(); // player id -> { x, y, tx, ty, el }
-  const held = new Set(); let goal = null, last = 0, sent = 0, sentAt = '', aimed = 0, stepped = 0;
-  const me = () => W.get(S.you);
   function use() {
     if (!near) return;
-    if (S.phase === 'look') { const b = $(`.notes [data-k="${near}"]`, focus); if (b) { b.click(); showHint(); } } else if (canTalk()) choose(near);
+    if (S.phase === 'look') { const b = $(`.notes [data-k="${near}"]`, focus); if (b) b.click(); } else if (canTalk()) choose(near);
   }
   function showHint() {
     hint.hidden = !near; if (!near) return;
-    const d = room.details[near]; const noted = S.phase === 'look' && $(`.notes [data-k="${near}"]`, focus)?.getAttribute('aria-pressed') === 'true';
-    hint.replaceChildren(...(S.phase === 'look' || canTalk() ? [h('kbd', {}, noted ? '✓' : 'E')] : []), d.label);
-    hint.style.left = clamp((d.at[0] / 1200) * 100, 9, 91) + '%'; hint.style.top = clamp(((d.at[1] - d.at[2]) / 800) * 100, 9, 90) + '%';
-  }
-  function setNear(k) {
-    if (k === near) return; near = k; $$('.obj', art).forEach((o) => o.classList.toggle('near', o.dataset.k === k)); if (k) fx('near'); showHint();
+    const noted = S.phase === 'look' && $(`.notes [data-k="${near}"]`, focus)?.getAttribute('aria-pressed') === 'true';
+    hint.replaceChildren(...(S.phase === 'look' || canTalk() ? [h('kbd', {}, noted ? '✓' : TOUCH ? 'Tap' : 'E')] : []), room.details[near].label);
   }
   const typing = (e) => e.target.closest?.('input, dialog') || $('dialog[open]');
   const down = (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (KEYS[e.code]) { held.add(e.code); goal = null; e.preventDefault(); }
+    if (KEYS[e.code]) { world?.held.add(KEYS[e.code]); e.preventDefault(); }
     else if (e.code === 'KeyE' && !e.repeat) use();
-    else if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); if (!e.repeat) { fx('hop'); hop(me()?.el); } }
+    else if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); if (!e.repeat) { fx('hop'); jump(S.you); } }
   };
-  const up = (e) => held.delete(e.code); const drop = () => held.clear();
+  const up = (e) => KEYS[e.code] && world?.held.delete(KEYS[e.code]); const drop = () => world?.held.clear();
+
+  // Bots stroll from thing to thing. Everyone works out the same stroll from the clock, so nothing needs sending.
+  function wander(id) {
+    const p = who(id); if (!p?.bot || !world.kit) return null; const spots = Object.values(world.kit.objs); const slot = Math.floor(Date.now() / 5200 + noise(id) * 7); const o = spots[Math.floor(noise(id + slot) * spots.length)].at;
+    const l = Math.hypot(o.x, o.z) || 1; const back = Math.min(1.5, l); return [o.x - (o.x / l) * back + noise('x' + id) * 1.4 - 0.7, o.z - (o.z / l) * back + noise('z' + id) * 1.4 - 0.7];
+  }
+  const info = { gaze: (id) => S.round.gaze[id] || (S.round.speaker !== id && S.round.speaker) || null, wander, bot: (id) => who(id)?.bot, get speaker() { return S.round.speaker; } };
+  function place(node, x, y) { node.style.transform = `translate(${(x * pic.clientWidth).toFixed(1)}px, ${(y * pic.clientHeight).toFixed(1)}px)`; }
   function frame(now) {
-    if (!el.isConnected) { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', drop); onPeer = null; return; }
-    requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; const kx = pic.clientWidth / 1200, ky = pic.clientHeight / 800;
-    for (const [id, w] of W) {
-      const p = who(id); if (!p) continue;
-      let dx = 0, dy = 0;
-      if (id === S.you) {
-        for (const k of held) { dx += KEYS[k][0]; dy += KEYS[k][1]; }
-        if (goal && !dx && !dy) { dx = goal[0] - w.x; dy = goal[1] - w.y; if (Math.hypot(dx, dy) < 9) { goal = null; dx = dy = 0; } }
-        const l = Math.hypot(dx, dy); if (l) { dx /= l; dy /= l; }
-        w.vx += (dx * 430 - w.vx) * Math.min(1, dt * 14); w.vy += (dy * 300 - w.vy) * Math.min(1, dt * 14);
-        w.x = clamp(w.x + w.vx * dt, 50, 1150); w.y = clamp(w.y + w.vy * dt, BACK, FRONT);
-      } else {
-        if (p.bot && S.phase !== 'look') { const t = Math.floor(Date.now() / 3800 + noise(id) * 9); if (noise(id + t) < 0.5) { w.tx = 80 + noise('x' + id + t) * 1040; w.ty = 640 + noise('y' + id + t) * 140; } }
-        dx = w.tx - w.x; dy = w.ty - w.y; const l = Math.hypot(dx, dy); const go = Math.min(l, (p.bot ? 230 : 560) * dt);
-        w.vx = l > 3 ? dx : 0; w.vy = l > 3 ? dy : 0; if (l > 3) { w.x += (dx / l) * go; w.y += (dy / l) * go; }
-      }
-      const moving = Math.hypot(w.vx, w.vy) > 24;
-      w.el.classList.toggle('walking', moving); w.el.style.setProperty('--lean', moving ? clamp(w.vx / 40, -9, 9).toFixed(1) + 'deg' : '0deg');
-      w.el.style.transform = `translate(${(w.x * kx).toFixed(1)}px, ${(w.y * ky).toFixed(1)}px) scale(${(0.82 + ((w.y - BACK) / (FRONT - BACK)) * 0.26).toFixed(3)})`; w.el.style.zIndex = Math.round(w.y);
-      if (id === S.you) {
-        if (moving && now - stepped > 210) { stepped = now; fx('step'); }
-        const at = `${Math.round(w.x)},${Math.round(w.y)}`; if (at !== sentAt && now - sent > 140) { sent = now; sentAt = at; send({ t: 'move', x: w.x, y: w.y }); }
-        let best = null, far = 150;
-        if (S.round.view && S.round.playing) for (const [k, d] of Object.entries(room.details)) { const q = Math.hypot(d.at[0] - w.x, (d.at[1] - reachY(w.y)) * 0.8); if (q < far) { far = q; best = k; } }
-        setNear(best);
-      }
+    if (!el.isConnected) { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', drop); onPeer = null; world?.stop(); world = null; return; }
+    requestAnimationFrame(frame); if (!world) return;
+    world.step(Math.min(0.05, (now - last) / 1000 || 0), info); last = now;
+    for (const [id, tag] of people) {
+      const p = world.people.get(id); if (!p) continue; const at = p.c.root.position.clone(); at.y += 1.32 + p.c.body.position.y; const q = world.screen(at);
+      const loud = id === S.round.speaker || $('.bubble', tag); const side = !q.on && loud; tag.classList.toggle('side', !!side); tag.style.visibility = q.on || side ? '' : 'hidden';
+      if (side) { const behind = q.x < 0 || q.x > 1 ? q.x > 1 : q.x < 0.5; place(tag, behind ? 0.9 : 0.1, 0.5); } else place(tag, Math.max(0.05, Math.min(0.95, q.x)), Math.max(0.14, q.y));
     }
-    if (now - aimed > 220) { aimed = now; aim(); }
+    if (near && world.kit) { const o = world.kit.objs[near]; const at = o.at.clone(); at.y += Math.min(0.8, o.r * 0.6); const q = world.screen(at); hint.style.visibility = q.on ? '' : 'hidden'; place(hint, Math.max(0.1, Math.min(0.9, q.x)), Math.max(0.1, Math.min(0.92, q.y))); }
+    if (world.me?.moving && now - stepped > 230) { stepped = now; fx('step'); }
+    if (world.me && now - sent > 140) { const [x, y] = world.place(); const at = x + ',' + y; if (at !== sentAt) { sent = now; sentAt = at; send({ t: 'move', x, y }); } }
   }
-  function aim() {
-    const g = S.round.gaze; const b = pic.getBoundingClientRect();
-    for (const [id, w] of W) {
-      const svg = $('.mask-svg', w.el); const t = g[id] || (S.round.speaker !== id && S.round.speaker); const to = t && W.get(t)?.el;
-      if (id === S.you && near && !g[id]) { const d = room.details[near]; lookAt(svg, b.left + (d.at[0] / 1200) * b.width, b.top + (d.at[1] / 800) * b.height); } else lookAt(svg, ...(to ? centre($('.seat-mask', to)) : []));
-    }
-  }
-  pic.addEventListener('click', (e) => {
-    if (e.target.closest('button') || !S.round.playing) return;
-    const b = pic.getBoundingClientRect(); const x = ((e.clientX - b.left) / b.width) * 1200, y = ((e.clientY - b.top) / b.height) * 800; const k = e.target.closest('.obj')?.dataset.k;
-    if (k) { const d = room.details[k]; goal = [clamp(d.at[0], 60, 1140), clamp(BACK + ((d.at[1] - 130) / 500) * (FRONT - BACK), BACK, FRONT)]; if (canTalk()) choose(k); } else goal = [clamp(x, 60, 1140), clamp(y, BACK, FRONT)];
-  });
 
   // the side panel: things to check while studying, then who is thinking
   function drawFocus() {
@@ -295,7 +268,7 @@ function play() {
     if (want === focused) return;
     focused = want; focus.className = 'focus' + (want === 'look' ? ' study' : sp ? ' typing' : '');
     if (want === 'look') {
-      focus.replaceChildren(h('h3', {}, 'Walk around and check'), h('div.notes', {}, Object.entries(room.details).map(([k, d]) => {
+      focus.replaceChildren(h('h3', {}, 'Explore the room'), h('div.notes', {}, Object.entries(room.details).map(([k, d]) => {
         const b = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { fx('tap'); b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); if (near === k) showHint(); } }, d.label); b.dataset.k = k; return b;
       })));
     } else if (sp) focus.replaceChildren(h('i', { html: faceSvg(sp.look) }), h('span.dots', { 'aria-label': `${sp.name} is thinking` }, h('i'), h('i'), h('i')));
@@ -308,9 +281,9 @@ function play() {
     const want = !r.playing ? 'sit' : S.phase === 'look' ? 'look' : canTalk() ? (picked ? 'pick:' + picked : 'talk:' + S.phase) : 'wait';
     if (want !== mode) {
       mode = want;
-      if (!picked) $$('.obj.hot', art).forEach((o) => o.classList.remove('hot'));
+      if (!picked) $$('.obj.hot', flat).forEach((o) => o.classList.remove('hot'));
       if (want === 'sit') act.replaceChildren(h('p', {}, 'You joined mid-round. You are in from the next room.'));
-      else if (want === 'look') act.replaceChildren(h('p', {}, h('b.keys', {}, 'WASD'), h('b.touch', {}, 'Tap the floor'), ' to walk. Three of these are wrong for one of you, and nobody is told who.'));
+      else if (want === 'look') act.replaceChildren(h('p', {}, h('b.keys', {}, 'WASD'), h('b.touch', {}, 'Tap the floor'), ' to walk, drag to look around. Three of these are wrong for one of you, and nobody is told who.'));
       else if (want === 'wait') act.replaceChildren(h('p', {}, 'Listen. Does it match your room? Tap someone to stare at them.'));
       else if (picked) {
         const d = room.details[picked];
@@ -327,33 +300,37 @@ function play() {
     if (call) { const n = r.ready.length; call.disabled = r.ready.includes(S.you); call.textContent = call.disabled ? `Waiting for others (${n} ready)` : n ? `Call the vote (${n} ready)` : 'Call the vote'; }
   }
 
-  return { el, start() {
-    addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', drop); requestAnimationFrame(frame);
-    onPeer = (m) => { if (m.t === 'emote') return shoutBy(m.id, m.n); const w = W.get(m.id); if (w) { w.tx = m.x; w.ty = clamp(m.y, BACK, FRONT); } };
+  function drawRoom() {
+    const r = S.round; const sig = r.view ? JSON.stringify(r.view) : 'dark'; if (sig === drawn) return; const changed = drawn !== null; drawn = sig;
+    const paint = () => { near = null; hint.hidden = true; if (world) world.set(r.view); else { flat.hidden = false; flat.innerHTML = r.view ? roomSvg(r.room, r.view, '', true) : ''; } pic.classList.toggle('asleep', !r.view); note.hidden = !!r.view; note.textContent = r.dark ? 'The lights are out. Trust your memory.' : 'You are outside the door this round.'; };
+    if (changed && !calm) { pic.classList.add('flick'); fx('flicker'); setTimeout(paint, 260); setTimeout(() => pic.classList.remove('flick'), 700); } else paint();
+  }
+  function drawPeople() {
+    const ids = S.round.ids; const n = ids.length;
+    for (const [id, tag] of people) if (!ids.includes(id)) { tag.remove(); people.delete(id); world?.remove(id); }
+    ids.forEach((id, i) => {
+      const p = who(id); if (!p) return;
+      if (!people.has(id)) { const t = seatEl(p, { button: () => stare(id) }); if (id === S.you) { t.classList.add('you'); $('.seat-name', t).textContent = 'You'; } tags.append(t); people.set(id, t); if (!world) t.style.left = ((i + 0.5) / n) * 100 + '%'; }
+      if (world && !world.people.has(id)) world.add(id, p.look, i, n, id === S.you);
+    });
+  }
+
+  return { el, async start() {
+    addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', drop);
+    onPeer = (m) => (m.t === 'emote' ? shoutBy(m.id, m.n) : world?.peer(m.id, m.x, m.y));
+    pic.classList.add('loading'); const m = await ready; pic.classList.remove('loading'); if (!el.isConnected) return;
+    if (m) { world = new m.World(pic, r0.room, { near: (k) => { near = k; if (k) fx('near'); showHint(); }, pick: (k) => { if (canTalk()) choose(k); }, person: stare }); requestAnimationFrame(frame); }
+    else { pic.classList.add('is-flat'); flat.addEventListener('click', (e) => { const k = e.target.closest('.obj')?.dataset.k; if (k && canTalk()) choose(k); }); }
+    drawn = null; drawPeople(); drawRoom(); live = true;
   }, update() {
     const r = S.round;
-    const sig = r.dark ? 'dark' : JSON.stringify(r.view);
-    if (sig !== drawn) {
-      const changed = drawn !== null;
-      const paint = () => { pic.classList.toggle('asleep', !!r.dark); near = null; hint.hidden = true; art.innerHTML = r.dark ? '<div class="darkroom"><p>The lights are out. Trust your memory.</p></div>' : r.view ? roomSvg(r.room, r.view, '', true) : '<div class="darkroom"><p>You are outside the door this round.</p></div>'; };
-      if (changed && !calm) { art.classList.add('flick'); fx('flicker'); setTimeout(paint, 260); setTimeout(() => art.classList.remove('flick'), 700); } else paint();
-      drawn = sig;
-    }
+    if (live) { drawPeople(); drawRoom(); }
     const sp = r.speaker && who(r.speaker);
     title.textContent = S.phase === 'look' ? 'Study the room' : S.phase === 'debate' ? 'Who sees it wrong?' : r.speaker === S.you ? 'Your turn. Say one thing you see' : `${sp?.name ?? 'Someone'} is speaking`;
     sub.textContent = S.phase === 'turn' && r.upNext ? (r.upNext === S.you ? 'You are next.' : `Next: ${nameOf(r.upNext)}`) : S.phase === 'debate' && r.shifted ? 'Something in the room just changed for everyone.' : room.name;
     el.classList.toggle('mine', canTalk());
-    if (table.dataset.ids !== r.ids.join()) {
-      table.dataset.ids = r.ids.join(); const n = r.ids.length;
-      for (const [id, w] of W) if (!r.ids.includes(id)) { w.el.remove(); W.delete(id); }
-      r.ids.forEach((id, i) => {
-        const p = who(id); if (!p || W.has(id)) return;
-        const s = seatEl(p, { button: () => { if (id === S.you) { fx('hop'); return hop(s); } if (!S.round.playing || S.phase === 'look') return; fx('gaze'); send({ t: 'gaze', id: S.round.gaze[S.you] === id ? null : id }); } });
-        const x = ((i + 1) * 1200) / (n + 1), y = 776 - (i % 2) * 34; s.classList.toggle('you', id === S.you); table.append(s); W.set(id, { x, y, tx: x, ty: y, vx: 0, vy: 0, el: s });
-      });
-    }
-    for (const [id, w] of W) {
-      const s = w.el; const stares = Object.values(r.gaze).filter((x) => x === id).length;
+    for (const [id, s] of people) {
+      const stares = Object.values(r.gaze).filter((x) => x === id).length;
       s.classList.toggle('speaking', id === r.speaker); s.classList.toggle('off', !who(id)?.online); s.classList.toggle('mark', r.gaze[S.you] === id);
       let c = $('.stares', s); if (stares && !c) s.append(c = h('small.stares')); if (c) { if (stares) c.textContent = `${stares} staring`; else c.remove(); }
     }
@@ -417,26 +394,29 @@ function reveal() {
 function guess() {
   const v = S.reveal, me = v.odds.includes(S.you), room = roomById[S.round.room]; const body = h('div.guess-body');
   const el = h('section.guess', {}, h('header.bar', {}, h('div', {}, h('h2.prompt', {}, me ? 'It was you. Which detail was wrong?' : `${v.odds.map(nameOf).join(' and ')} can still earn a point`), h('p.sub', {}, me ? 'Three things in your room were wrong. Name one of them for a bonus point.' : 'They have to name one detail that was wrong in their room.')), timer()), body);
-  if (me) body.append(h('div.guess-room', { html: roomSvg(S.round.room, S.round.view) }), h('div.chips.large', {}, Object.entries(room.details).map(([k, d]) => h('button', { type: 'button', onclick: (e) => { fx('thud'); send({ t: 'guess', key: k }); $$('.chips button', body).forEach((b) => { b.disabled = true; }); e.currentTarget.classList.add('sel'); } }, d.label))));
+  if (me) body.append(h('div.album', {}, Object.entries(room.details).map(([k, d]) => { const b = h('button.shot', { type: 'button', onclick: () => { fx('thud'); send({ t: 'guess', key: k }); $$('.shot', body).forEach((x) => { x.disabled = true; }); b.classList.add('sel'); } }, h('span.shot-pic'), d.label); b.dataset.k = k; return b; })));
   else body.append(h('div.guess-mask', {}, v.odds.map(who).filter(Boolean).map((p) => h('div', { html: maskSvg(p.look, true) }))));
-  if (me) $$('.obj', body).forEach((o) => o.addEventListener('click', () => $$('.chips button', body)[Object.keys(room.details).indexOf(o.dataset.k)]?.click()));
-  return { el, start: () => music('tense') };
+  return { el, start: () => { music('tense'); if (me) develop(body, S.round.room, S.round.view, Object.keys(room.details)); } };
 }
 
+// Fill the empty photo frames inside a box with close-ups of a room.
+async function develop(box, id, view, keys, w, h2) { const p = await pictures(id, view, keys, w, h2); for (const k of keys) { const f = $(`[data-k="${k}"] .shot-pic`, box); if (!f) continue; if (p) f.replaceChildren(h('img', { src: p[k], alt: '' })); else f.innerHTML = roomSvg(id, view); f.classList.add('on'); } }
+
 // ---- both rooms side by side ----
-const ring = (room, keys, hit) => keys.map((k, i) => { const [x, y, r] = room.details[k].at; return `<circle class="ring${hit.includes(k) ? ' hit' : ''}" style="--i:${i}" cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${C.bone}" stroke-width="9" pathLength="100"/>`; }).join('');
 function board() {
   return h('ol.board', {}, [...S.players].sort((a, b) => b.score - a.score).map((p) => { const got = S.reveal?.points[p.id] || []; const n = got.reduce((s, g) => s + g.n, 0); return h('li' + (p.id === S.you ? '.me' : ''), {}, h('i', { html: faceSvg(p.look, S.reveal?.odds.includes(p.id)) }), h('span', {}, h('b', {}, p.name), h('small', {}, got.map((g) => g.why).join(' · '))), n ? h('em', {}, '+' + n) : null, h('strong', {}, p.score)); }));
 }
 function compare() {
   const r = S.round, v = S.reveal, room = roomById[r.room]; const hit = Object.values(v.guesses).filter((k) => v.diffs.includes(k)); const [title, sub] = outcome();
-  const label = (k) => { const d = room.details[k]; return h('li' + (hit.includes(k) ? '.hit' : ''), {}, h('b', {}, d.label), h('span', {}, d.opts[v.truth[k]]), h('span', {}, d.opts[v.wrong[k]])); };
+  const others = v.odds.map((x) => (x === S.you ? 'you' : nameOf(x))).join(' and ');
+  const side = (cls, view, cap) => h('figure' + cls, {}, h('span.shot-pic'), h('figcaption', {}, h('small', {}, cap), view));
+  const evidence = h('div.evidence', {}, v.diffs.map((k, i) => { const d = room.details[k]; const c = h('article.clue' + (hit.includes(k) ? '.hit' : ''), { style: `--i:${i}` }, h('h3', {}, d.label), side('.truth', d.opts[v.truth[k]], 'Everyone saw'), side('.lie', d.opts[v.wrong[k]], `${others[0].toUpperCase() + others.slice(1)} saw`)); c.dataset.k = k; return c; }));
+  const whole = h('div.whole', {}, h('span.shot-pic')); whole.dataset.k = '*';
   const foot = h('div.compare-foot');
   const el = h('section.compare', {}, h('header.bar', {}, h('div', {}, h('h2.prompt', {}, title), h('p.sub', {}, sub)), timer()),
-    v.odds.length ? h('div.pair', {}, h('figure', {}, h('div', { html: roomSvg(r.room, v.truth, ring(room, v.diffs, hit)) }), h('figcaption', {}, 'What everyone saw')), h('figure.odd', {}, h('div', { html: roomSvg(r.room, v.wrong, ring(room, v.diffs, hit)) }), h('figcaption', {}, `What ${v.odds.map((x) => (x === S.you ? 'you' : nameOf(x))).join(' and ')} saw`)))
-      : h('div.pair.one', {}, h('figure', {}, h('div', { html: roomSvg(r.room, v.truth) }), h('figcaption', {}, 'What every single one of you saw'))),
-    h('div.after', {}, v.diffs.length ? h('ul.diffs', {}, v.diffs.map(label)) : null, board()), foot);
-  return { el, start: () => fx(v.points[S.you]?.length ? 'win' : 'thud', 0.3), update() { const last = r.n >= r.total; foot.replaceChildren(S.hostId === S.you ? h('button.btn.big', { type: 'button', onclick: () => send({ t: 'next' }) }, last ? 'See who won' : 'Next room') : h('p', {}, `${who(S.hostId)?.name ?? 'The host'} opens the next door.`)); } };
+    v.odds.length ? evidence : h('div', {}, whole),
+    board(), foot);
+  return { el, async start() { fx(v.points[S.you]?.length ? 'win' : 'thud', 0.3); if (!v.odds.length) return develop(whole.parentNode, r.room, v.truth, ['*'], 960, 480); for (const [cls, view] of [['.truth', v.truth], ['.lie', v.wrong]]) { const p = await pictures(r.room, view, v.diffs); for (const k of v.diffs) { const f = $(`[data-k="${k}"] ${cls} .shot-pic`, el); if (p) f.replaceChildren(h('img', { src: p[k], alt: '' })); else f.innerHTML = roomSvg(r.room, view); f.classList.add('on'); } } }, update() { const last = r.n >= r.total; foot.replaceChildren(S.hostId === S.you ? h('button.btn.big', { type: 'button', onclick: () => send({ t: 'next' }) }, last ? 'See who won' : 'Next room') : h('p', {}, `${who(S.hostId)?.name ?? 'The host'} opens the next door.`)); } };
 }
 
 // ---- final ----
