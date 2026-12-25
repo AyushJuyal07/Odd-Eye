@@ -1,0 +1,17 @@
+{
+  "name": "cough-it-up",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Someone swallowed the key. Shake it out of them.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

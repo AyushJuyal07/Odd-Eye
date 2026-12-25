@@ -1,1 +1,21 @@
-{ "version": "0.0.1", "configurations": [ { "name": "odd-eye", "runtimeExecutable": "node", "runtimeArgs": ["odd-eye/server.js"], "port": 3210 } ] }
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "odd-eye",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "odd-eye/server.js"
+      ],
+      "port": 3210
+    },
+    {
+      "name": "cough-it-up",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "cough-it-up/server.js"
+      ],
+      "port": 3220
+    }
+  ]
+}
